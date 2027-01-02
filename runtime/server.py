@@ -21,11 +21,13 @@ except ImportError:
 from client import state_dir, MAX_REQUEST
 from pages import Pages, PROJECT, DIRECTORY, SKILLS, stamp
 from cache import TTL
+from ext import overlays
 from router import ROOT, registry
 from build_cred import read_connector, ENV_FILE, MCP_FILE
 from csp_relay import upstream_post
 import config_page
 import data_backend
+import db_panel
 import directory_policy
 import sync_engine
 import sync_widget
@@ -95,12 +97,18 @@ def settings_stamp():
     return tuple(stamp(p) if p.exists() else None for p in (ENV_FILE, MCP_FILE))
 
 
-CODE_FILES = (*Path(ROOT, "runtime").glob("*.py"), *SKILLS.glob("*/scripts/*.py"))
+def code_files() -> tuple[Path, ...]:
+    """Every file whose change has to restart the service, overlay included."""
+    files = [*Path(ROOT, "runtime").glob("*.py"), *SKILLS.glob("*/scripts/*.py")]
+    for folder in overlays():
+        files.extend(folder.glob("*.py"))
+        files.extend((folder / "panels").glob("*"))
+    return tuple(sorted(set(files)))
 
 
 def code_stamp():
     try:
-        return tuple(stamp(path) for path in CODE_FILES)
+        return tuple(stamp(path) for path in code_files())
     except FileNotFoundError:
         return None
 
@@ -286,7 +294,7 @@ class Handler(BaseHTTPRequestHandler):
             if "database" not in config_page.capabilities():
                 return self.reply(404, {"errorMessage": "not found"})
             try:
-                return self.reply(200, config_page.database_tables())
+                return self.reply(200, db_panel.database_tables(config_page.PACK))
             except (data_backend.BackendError, config_page.PackError, ValueError) as error:
                 return self.reply(400, {"errorMessage": str(error)})
             except OSError:
@@ -308,7 +316,7 @@ class Handler(BaseHTTPRequestHandler):
             if not page_num.isdigit() or not page_size.isdigit():
                 return self.reply(400, {"errorMessage": "pageNum and pageSize must be positive integers"})
             try:
-                return self.reply(200, config_page.database_rows(table, int(page_num), int(page_size)))
+                return self.reply(200, db_panel.database_rows(table, int(page_num), int(page_size), config_page.PACK))
             except (data_backend.BackendError, config_page.PackError, ValueError) as error:
                 return self.reply(400, {"errorMessage": str(error)})
             except OSError:

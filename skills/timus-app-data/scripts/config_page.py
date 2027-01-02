@@ -696,23 +696,6 @@ def _remote_delete_record(base: str, token: str, team_code: str, app: dict[str, 
     })
 
 
-def database_tables(path: Path | None = None) -> dict[str, Any]:
-    """Read-only overview of the local SQLite store (used by the config Database tab)."""
-    source = Path(path) if path is not None else PACK
-    config = load_config(str(source))
-    return data_backend.database_overview(config)
-
-
-def database_rows(table: str, page_num: Any = 1, page_size: Any = 50,
-                  path: Path | None = None) -> dict[str, Any]:
-    """Read-only paginated rows of one table from the local SQLite store."""
-    source = Path(path) if path is not None else PACK
-    config = load_config(str(source))
-    if not str(table or "").strip():
-        raise PackError("table is required")
-    return data_backend.database_rows(config, str(table).strip(), page_num, page_size)
-
-
 def initialize(version: Any, path: Path | None = None) -> dict[str, Any]:
     """Discard local business rows and rebuild them from the remote; metadata is untouched."""
     source = Path(path) if path is not None else PACK
