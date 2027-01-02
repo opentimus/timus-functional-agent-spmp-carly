@@ -82,7 +82,7 @@ python3 -S runtime/open.py task --project TPJ-053
 | 财务与运营 | `manage-receivable-payable` `manage-cash-flow` `analyze-business` | 应收应付、实收实付含核销冲销、回款率/账龄/逾期/预测 |
 | 底座 | `timus-app-data` `manage-organization` `manage-organization-member` `send-feishu-message` | 全局配置与语义包、组织与成员、飞书消息 |
 
-路由键与页面的对应关系见 [AGENTS.md](AGENTS.md)；`config` 页是 `skills/timus-app-data/references/timus-team.yaml` 的图形编辑器。
+路由键与页面的对应关系见 [AGENTS.md](AGENTS.md)；`config` 页是解析后的语义包（安装环境为 `data/timus-team.yaml`；公开仓只带匿名化的 `skills/timus-app-data/references/demo-team.yaml`）的图形编辑器。
 
 ## 数据在你手里
 

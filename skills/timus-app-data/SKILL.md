@@ -4,7 +4,7 @@ description: Timus local data layer and global config — semantic pack, config 
 
 ---
 
-Global config is the single file `references/timus-team.yaml`: `metadata` (app, tables, fields, `i18n`, options, `option_i18n`, roles, members) and `init` (defaults such as the billing item). Read or change it only through `python3 -S runtime/open.py config`; the result is whatever the save returns.
+Global config is the single semantic pack `pack_lib.default_pack_path()` resolves (`$CARLY_PACK`, then `private/packs/`, then `data/timus-team.yaml`, then the shipped `references/demo-team.yaml`): `metadata` (app, tables, fields, `i18n`, options, `option_i18n`, roles, members) and `init` (defaults such as the billing item). Read or change it only through `python3 -S runtime/open.py config`; the result is whatever the save returns.
 
 `init.language` (`zh` default / `en`) sets the UI language of every page and applies after saving and reloading. UI copy in source is English: zh pages get `assets/i18n/en-zh.json` (source → Chinese), en pages get `zh-en.json` (platform data and metadata labels → English), injected by `scripts/page_i18n.py`. Business data is never rewritten. New English copy needs an `en-zh.json` entry; check with `python3 -S scripts/i18n_lint.py --strict`.
 

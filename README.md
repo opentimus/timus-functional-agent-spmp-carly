@@ -82,7 +82,7 @@ No `pip install`, no Docker, no database server. Open the printed URL in your bu
 | Finance & operations | `manage-receivable-payable` `manage-cash-flow` `analyze-business` | Receivables/payables, cash in/out with reconciliation and reversal, collection rate, aging, overdue, forecast |
 | Foundation | `timus-app-data` `manage-organization` `manage-organization-member` `send-feishu-message` | Global config and semantic pack, organizations and members, Feishu messages |
 
-Route keys and their pages are listed in [AGENTS.md](AGENTS.md); the `config` page is a visual editor for `skills/timus-app-data/references/timus-team.yaml`.
+Route keys and their pages are listed in [AGENTS.md](AGENTS.md); the `config` page is a visual editor for the resolved semantic pack (`data/timus-team.yaml` on an install; the public tree only ships the anonymised `skills/timus-app-data/references/demo-team.yaml`).
 
 ## Your data stays yours
 

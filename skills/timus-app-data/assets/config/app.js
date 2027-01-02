@@ -23,7 +23,7 @@ const SOURCES_ALLOWED = ["timus-runtime", "sqlite"];
 let STATE = {
   config: JSON.parse(JSON.stringify(DATA.config || {})),
   version: DATA.version || "",
-  file: DATA.file || "skills/timus-app-data/references/timus-team.yaml",
+  file: DATA.file || "data/timus-team.yaml",
   remote: Object.assign({}, DATA.remote || {})
 };
 let activeTab = "init";
@@ -247,7 +247,7 @@ function applyReadonly(){
 }
 function renderHeader(){
   const path = $("filePath");
-  if(path) path.textContent = STATE.file || "skills/timus-app-data/references/timus-team.yaml";
+  if(path) path.textContent = STATE.file || "data/timus-team.yaml";
   const metadata = activeTab === "metadata";
   const relations = metadata && metadataSubtab === "relations";
   const busy = saving || syncing;

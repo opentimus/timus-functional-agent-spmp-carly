@@ -14,7 +14,7 @@ __STYLE_CSS__</style>
     <div class="masthead-top">
       <div class="masthead-lead">
         <h1>Global Config</h1>
-        <p class="sub">Single config entry: <code id="filePath">skills/timus-app-data/references/timus-team.yaml</code></p>
+        <p class="sub">Single config entry: <code id="filePath">data/timus-team.yaml</code></p>
       </div>
       <div class="head-actions">
         <button type="button" class="primary" id="btnSave">Save config</button>
