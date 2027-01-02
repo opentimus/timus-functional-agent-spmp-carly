@@ -47,6 +47,28 @@ def assets() -> tuple[Path, Path, Path]:
     return DICT_PATH, LEGACY_DICT_PATH, SCRIPT_PATH
 
 
+def overlay_text(lang: str | None = None) -> dict[str, str]:
+    """Copy the overlay's own views add; it is not part of the public dictionary."""
+    try:
+        from ext import overlays
+    except ImportError:
+        return {}
+    section = "zh-en" if normalize_lang(lang) == "en" else "en-zh"
+    merged: dict[str, str] = {}
+    for folder in overlays():
+        path = folder / "panels" / "i18n.json"
+        if not path.is_file():
+            continue
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except ValueError:
+            continue
+        extra = data.get(section) if isinstance(data, dict) else None
+        if isinstance(extra, dict):
+            merged.update({str(key): str(value) for key, value in extra.items()})
+    return merged
+
+
 def catalog(lang: str | None = None) -> dict[str, Any]:
     path = dict_path(lang)
     info = path.stat()
@@ -58,7 +80,11 @@ def catalog(lang: str | None = None) -> dict[str, Any]:
             raise ValueError("the i18n dictionary must be an object")
         cached = (stamp, data)
         _cache[str(path)] = cached
-    return cached[1]
+    data = cached[1]
+    extra = overlay_text(lang)
+    if not extra:
+        return data
+    return {**data, "text": {**(data.get("text") or {}), **extra}}
 
 
 def pack_labels(pack: dict[str, Any]) -> dict[str, str]:

@@ -114,7 +114,6 @@
     "保存排期失败：": "Failed to save schedule:",
     "保存配置": "Save config",
     "元": "CNY",
-    "元数据": "Metadata",
     "先保存这条计划再勾选": "Save this plan first, then check it",
     "先选中所属里程碑（选中后默认全选）": "Pick a milestone first (its plans are selected by default)",
     "全局配置": "Global Config",
