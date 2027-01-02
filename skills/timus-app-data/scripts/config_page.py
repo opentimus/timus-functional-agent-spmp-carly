@@ -112,6 +112,9 @@ def render(data: dict[str, Any]) -> str:
             return ""
     for marker, name, needed in PANEL_MARKERS:
         html = html.replace(marker, asset(name) if needed in shown else "")
+    # The panel script is inlined into the page script, so it shares the same scope as app.js.
+    panels_js = asset("config-panels", ".js")
+    html = html.replace("__PANEL_SCRIPT__", "\n" + panels_js if panels_js else "")
     return html
 
 

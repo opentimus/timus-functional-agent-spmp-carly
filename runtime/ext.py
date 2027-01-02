@@ -69,10 +69,10 @@ def capabilities() -> frozenset:
         return frozenset({"settings", "members"})
 
 
-def asset(name: str) -> str:
-    """A page fragment shipped by the overlay (panels/<name>.html); empty when the build has none."""
+def asset(name: str, suffix: str = ".html") -> str:
+    """A page fragment shipped by the overlay (panels/<name><suffix>); empty when the build has none."""
     for folder in overlays():
-        path = folder / "panels" / (name + ".html")
+        path = folder / "panels" / (name + suffix)
         if path.is_file():
             return path.read_text(encoding="utf-8")
     return ""

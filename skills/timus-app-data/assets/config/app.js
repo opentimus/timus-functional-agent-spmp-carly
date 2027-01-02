@@ -7,6 +7,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp
 const LANGS = ["en"];
 const LANG_LABELS = {en:"English", ja:"Japanese", ko:"Korean"};
 const LANG_HEADERS = {en:"EN", ja:"JA", ko:"KO"};
+//__PANEL_SCRIPT__
 function zhOf(app, key){
   /* Faithful to metadata original: fields keep S. prefix, table names unchanged */
   return String(((app || {}).sources || {})[key] || "");
@@ -231,27 +232,11 @@ function setTab(tab){
   togglePanel("panel-metadata", tab === "metadata");
   togglePanel("panel-database", tab === "database");
   togglePanel("panel-members", tab === "members");
-  showMetadataSubtab();
+  if(hasCap("metadata")) showMetadataSubtab();
   closeMemberPop();
   if(tokenVisible) hideToken();
   renderHeader();
   if(tab === "database" && hasCap("database")) loadDatabase();
-}
-function showMetadataSubtab(){
-  document.querySelectorAll(".subtab").forEach(btn => {
-    const on = btn.dataset.subtab === metadataSubtab;
-    btn.classList.toggle("active", on);
-    btn.setAttribute("aria-selected", on ? "true" : "false");
-  });
-  if($("metaSchema")) $("metaSchema").classList.toggle("hidden", metadataSubtab !== "schema");
-  if($("metaRelations")) $("metaRelations").classList.toggle("hidden", metadataSubtab !== "relations");
-}
-function setMetadataSubtab(subtab){
-  metadataSubtab = subtab === "relations" ? "relations" : "schema";
-  showMetadataSubtab();
-  renderHeader();
-  if(metadataSubtab === "relations") renderRelations();
-  else renderTableDetail();
 }
 function applyReadonly(){
   if(LOCAL) return;
@@ -277,7 +262,7 @@ function renderHeader(){
         ? "Add member"
         : (saving ? "Saving…" : "Save config");
   $("readonlyBar").classList.toggle("hidden", LOCAL);
-  renderDbToolbar();
+  if(typeof renderDbToolbar === "function") renderDbToolbar();
 }
 function renderInit(){
   const billing = STATE.config.init.billing_item;
@@ -289,96 +274,6 @@ function renderInit(){
   $("initItemId").value = billing.id;
   $("initItemName").value = billing.name;
 }
-function renderTableList(){
-  const app = currentApp();
-  const names = Object.keys(app.tables);
-  const query = tableQuery.trim().toLowerCase();
-  const list = names.filter(name => !query || name.toLowerCase().includes(query));
-  $("tableList").innerHTML = list.length ? list.map(name =>
-    '<button type="button" class="table-item' + (name === selectedTable ? " active" : "") + '" data-table="' + esc(name) + '" translate="no">' +
-      '<span class="table-item-dot" aria-hidden="true"></span>' +
-      '<span class="table-item-name">' + esc(name) + '</span>' +
-    '</button>'
-  ).join("") : '<p class="empty small">No matching tables</p>';
-}
-function renderTableDetail(){
-  const app = currentApp();
-  const table = currentTable();
-  const root = $("tableDetail");
-  if(!table){
-    root.innerHTML = '<p class="empty">Select or add a table</p>';
-    applyReadonly();
-    return;
-  }
-  const fields = app.tables[table] || [];
-  const types = app.field_types[table] || {};
-  const i18n = app.i18n[table] || {};
-  const formNames = i18n[FORM_KEY] || {};
-  const pending = new Set(app.pending || []);
-  const langs = LANGS;
-  const heads = '<thead><tr><th class="col-name">System field</th><th>Type</th><th>Chinese (source)</th>' + langs.map(lang => '<th>' + langHead()[lang] + '</th>').join("") + '</tr></thead>';
-  const formRows = '<tr>' +
-    '<td class="readonly-cell" translate="no">' + esc(table) + (pending.has(table) ? ' <span class="pending-tag">Pending confirmation</span>' : "") + '</td>' +
-    '<td class="readonly-cell" translate="no">' + esc(types[table] || "Text") + '</td>' +
-    '<td class="readonly-cell">' + esc(zhOf(app, table)) + '</td>' +
-    langs.map(lang => '<td><input type="text" readonly data-role="form-i18n" data-lang="' + lang + '" value="' + esc(formNames[lang] || "") + '" aria-label="' + langHead()[lang] + ' name" placeholder="' + langHead()[lang] + '"></td>').join("") +
-  '</tr>';
-  const fieldsHtml = fields.map(field => {
-    const names = i18n[field] || {};
-    const isPending = pending.has(field) || /\.unknown_[0-9a-f]{4}$/.test(field);
-    return '<tr>' +
-      '<td class="readonly-cell" translate="no">' + esc(field) + (isPending ? ' <span class="pending-tag">Pending confirmation</span>' : "") + '</td>' +
-      '<td class="readonly-cell" translate="no">' + esc(types[field] || "Text") + '</td>' +
-      '<td class="readonly-cell">' + esc(zhOf(app, field)) + '</td>' +
-      langs.map(lang => '<td><input type="text" readonly data-role="field-i18n" data-field="' + esc(field) + '" data-lang="' + lang + '" value="' + esc(names[lang] || "") + '" aria-label="' + langHead()[lang] + ' name" placeholder="' + langHead()[lang] + '"></td>').join("") +
-    '</tr>';
-  }).join("");
-  const enumFields = fields.filter(field => (types[field] || "Text") === "SingleSelect" || Object.prototype.hasOwnProperty.call(app.options || {}, field));
-  const enumHtml = enumFields.length ? enumFields.map(field => {
-    const key = field;
-    const values = (app.options || {})[key] || [];
-    const optionI18n = (app.option_i18n || {})[key] || {};
-    const rows = values.length ? values.map(value => {
-      const names = optionI18n[value] || {};
-      return '<tr>' +
-        '<td class="readonly-cell" translate="no">' + esc(key) + '</td>' +
-        '<td class="readonly-cell">' + esc(types[field] || "SingleSelect") + '</td>' +
-        '<td translate="no"><input type="text" readonly data-role="option-value" data-key="' + esc(key) + '" data-old="' + esc(value) + '" value="' + esc(value) + '" aria-label="Option"></td>' +
-        langs.map(lang => '<td><input type="text" readonly data-role="option-i18n" data-key="' + esc(key) + '" data-option="' + esc(value) + '" data-lang="' + lang + '" value="' + esc(names[lang] || "") + '" aria-label="' + langHead()[lang] + ' name" placeholder="' + langHead()[lang] + '"></td>').join("") +
-      '</tr>';
-    }).join("") : '<tr class="empty-row"><td colspan="' + (4 + langs.length) + '">No options</td></tr>';
-    return '<div class="enum-group">' +
-      '<div class="enum-group-head"><h4 translate="no">' + esc(zhOf(app, field)) + '</h4><span class="hint">' + esc(field) + ' · SingleSelect</span></div>' +
-      '<div class="member-table-wrap lang-table-wrap">' +
-        '<table class="member-table lang-table enum-table">' +
-          '<thead><tr><th class="col-name">System field</th><th>Type</th><th>Chinese (source)</th>' + langs.map(lang => '<th>' + langHead()[lang] + '</th>').join("") + '</tr></thead>' +
-          '<tbody>' + rows + '</tbody>' +
-        '</table>' +
-      '</div>' +
-    '</div>';
-  }).join("") : '<p class="empty small">No SingleSelect fields</p>';
-  root.innerHTML =
-    '<div class="detail-head">' +
-      '<div><h2 translate="no">' + esc(table) + '</h2><span class="hint">Table definition, form, languages and options</span></div>' +
-    '</div>' +
-    '<div class="section-head"><h3>Form fields</h3></div>' +
-    '<div class="member-table-wrap lang-table-wrap">' +
-      '<table class="member-table lang-table">' + heads +
-        '<tbody>' + formRows + '</tbody>' +
-      '</table>' +
-    '</div>' +
-    '<div class="section-head"><h3>Languages</h3></div>' +
-    '<div class="member-table-wrap lang-table-wrap">' +
-      '<table class="member-table lang-table">' + heads +
-        '<tbody>' + fieldsHtml + '</tbody>' +
-      '</table>' +
-    '</div>' +
-    '<div class="section-head"><h3>Options</h3></div>' +
-    '<div class="enum-groups">' + enumHtml + '</div>';
-  applyReadonly();
-}
-/* Access token field: hidden shows first 3 + last 4; the eye fetches the raw token on demand
-   from ./config/remote/token, so the plain value never sits in the page HTML. */
 let tokenMask = "", tokenFull = "", tokenVisible = false;
 function paintTokenEye(){
   const eye = $("btnTokenEye");
@@ -473,383 +368,6 @@ function renderAll(){
   }
   setTab(activeTab);
 }
-function tableKeys(app){
-  return Object.keys(app.tables || {});
-}
-function fieldLabel(app, key){
-  const label = zhOf(app, key);
-  return label ? label + " (" + key + ")" : key;
-}
-function fillSelect(el, values, placeholder, selected){
-  if(!el) return;
-  const head = placeholder != null ? '<option value="">' + esc(placeholder) + '</option>' : '';
-  el.innerHTML = head + values.map(value =>
-    '<option value="' + esc(value) + '"' + (value === selected ? ' selected' : '') + '>' + esc(fieldLabel(currentApp(), value)) + '</option>'
-  ).join("");
-}
-function fillRelationForm(app){
-  const fieldSel = $("relField"), tableSel = $("relTable");
-  if(!fieldSel || !tableSel) return;
-  fieldSel.innerHTML = '<option value="">Select field</option>' + tableKeys(app).map(table =>
-    '<optgroup label="' + esc(zhOf(app, table) || table) + '">' +
-      (app.tables[table] || []).map(field =>
-        '<option value="' + esc(field) + '">' + esc(fieldLabel(app, field)) + '</option>').join("") +
-    '</optgroup>').join("");
-  tableSel.innerHTML = '<option value="">Select target table</option>' + tableKeys(app).map(table =>
-    '<option value="' + esc(table) + '">' + esc((zhOf(app, table) || table) + " (" + table + ")") + '</option>').join("");
-  $("relTarget").innerHTML = '<option value="">Select field</option>';
-  $("relLocal").innerHTML = '<option value="">None</option>';
-  $("relKey").innerHTML = '<option value="">None</option>';
-}
-function refreshRelationTarget(app){
-  const table = $("relTable").value;
-  const fields = table && app.tables[table] ? app.tables[table] : [];
-  fillSelect($("relTarget"), fields, "Select field", "");
-  fillSelect($("relKey"), fields, "None", "");
-}
-function refreshRelationLocal(app){
-  const field = $("relField").value;
-  const owner = field ? field.split(".").slice(0, 2).join(".") : "";
-  const fields = owner && app.tables[owner] ? app.tables[owner] : [];
-  fillSelect($("relLocal"), fields, "None", "");
-}
-function configLang(){
-  return String((typeof window !== "undefined" && window.__LANG__) || "zh").toLowerCase() === "en" ? "en" : "zh";
-}
-function erTableLabel(app, table){
-  const source = String(((app || {}).sources || {})[table] || table);
-  if(configLang() === "en"){
-    const en = ((((app || {}).i18n || {})[table] || {})[FORM_KEY] || {}).en;
-    if(en) return String(en);
-  }
-  return source.startsWith("S.") ? source.slice(2) : source;
-}
-function erFieldLabel(app, table, field){
-  const source = String(((app || {}).sources || {})[field] || field);
-  const zh = source.startsWith("S.") ? source.slice(2) : source;
-  if(configLang() === "en"){
-    const en = ((((app || {}).i18n || {})[table] || {})[field] || {}).en;
-    if(en) return String(en);
-  }
-  return zh;
-}
-function relationEndpoints(app){
-  const relations = app.relations || {};
-  const types = app.field_types || {};
-  const involved = new Set();
-  const fieldsByTable = {};
-  const touch = (table, field) => {
-    involved.add(table);
-    const set = fieldsByTable[table] = fieldsByTable[table] || new Set();
-    if(field) set.add(field);
-  };
-  for(const [field, rel] of Object.entries(relations)){
-    const owner = field.split(".").slice(0, 2).join(".");
-    touch(owner, rel.local || field);
-    touch(owner, field);
-    touch(rel.table, rel.key || rel.field);
-    touch(rel.table, rel.field);
-    if(rel.key) touch(rel.table, rel.key);
-  }
-  for(const table of tableKeys(app)){
-    if(!involved.has(table)) continue;
-    for(const field of app.tables[table] || []){
-      if((types[table] || {})[field] === "AutoNumber") fieldsByTable[table].add(field);
-    }
-  }
-  return {involved: involved, fieldsByTable: fieldsByTable};
-}
-function focusTables(app, endpoints){
-  const tables = Array.from(endpoints.involved);
-  const focus = relationFocus;
-  if(!focus || !endpoints.involved.has(focus)) return tables;
-  const keep = new Set([focus]);
-  for(const [field, rel] of Object.entries(app.relations || {})){
-    const owner = field.split(".").slice(0, 2).join(".");
-    if(owner === focus) keep.add(rel.table);
-    if(rel.table === focus) keep.add(owner);
-  }
-  return tables.filter(table => keep.has(table));
-}
-function orderTablesByLinks(app, tables){
-  const degree = new Map(tables.map(table => [table, 0]));
-  for(const field of Object.keys(app.relations || {})){
-    const owner = field.split(".").slice(0, 2).join(".");
-    const rel = app.relations[field];
-    if(degree.has(owner)) degree.set(owner, degree.get(owner) + 1);
-    if(degree.has(rel.table)) degree.set(rel.table, degree.get(rel.table) + 1);
-  }
-  return tables.slice().sort((a, b) => {
-    const diff = degree.get(b) - degree.get(a);
-    return diff !== 0 ? diff : tables.indexOf(a) - tables.indexOf(b);
-  });
-}
-function renderRelations(){
-  const app = currentApp();
-  const cardsEl = $("relationCards");
-  const linesEl = $("relationLines");
-  if(!cardsEl || !linesEl) return;
-  const label = key => esc(zhOf(app, key) || key);
-  const endpoints = relationEndpoints(app);
-  const focusSel = $("relFocus");
-  if(focusSel){
-    const options = '<option value="">All tables</option>' + orderTablesByLinks(app, Array.from(endpoints.involved)).map(table =>
-      '<option value="' + esc(table) + '"' + (table === relationFocus ? ' selected' : '') + '>' +
-        esc(erTableLabel(app, table) + " (" + table + ")") + '</option>').join("");
-    focusSel.innerHTML = options;
-    focusSel.value = endpoints.involved.has(relationFocus) ? relationFocus : "";
-  }
-  if($("relShowAll")) $("relShowAll").checked = !!relationShowAll;
-  const tables = orderTablesByLinks(app, focusTables(app, endpoints));
-  if(!tables.length){
-    cardsEl.innerHTML = '<p class="empty small">No field relations yet</p>';
-    linesEl.innerHTML = "";
-    return;
-  }
-  const lookupFields = new Set(Object.keys(app.relations || {}));
-  cardsEl.innerHTML = tables.map(table => {
-    const tableFields = app.tables[table] || [];
-    const types = (app.field_types || {})[table] || {};
-    const involvedFields = endpoints.fieldsByTable[table] || new Set();
-    const fields = relationShowAll ? tableFields : tableFields.filter(field => involvedFields.has(field));
-    const rows = fields.map(field => {
-      const fieldLabel = esc(erFieldLabel(app, table, field));
-      const type = types[field] || "Text";
-      const isSource = lookupFields.has(field);
-      return '<li class="er-field' + (isSource ? ' er-field-source' : '') + '" data-table="' + esc(table) + '" data-field="' + esc(field) + '" translate="no">' +
-        '<span class="er-anchor er-anchor-left" data-anchor="' + esc(field) + '" data-side="left"></span>' +
-        '<span class="er-field-name">' + esc(field) + '</span>' +
-        '<span class="er-field-key">' + fieldLabel + '</span>' +
-        '<span class="er-field-type">' + esc(type) + '</span>' +
-        '<span class="er-anchor er-anchor-right" data-anchor="' + esc(field) + '" data-side="right"></span>' +
-      '</li>';
-    }).join("") || '<li class="er-field-empty">No relations</li>';
-    return '<article class="er-card" data-table="' + esc(table) + '">' +
-      '<header class="er-card-head">' +
-        '<div><h3 translate="no">' + esc(erTableLabel(app, table)) + '</h3><span class="hint">' + esc(table) + '</span></div>' +
-        '<button type="button" class="er-add" data-add-for="' + esc(table) + '" title="Add relation" aria-label="Add relation">＋</button>' +
-      '</header>' +
-      '<ul class="er-fields">' + rows + '</ul>' +
-    '</article>';
-  }).join("");
-  applyReadonly();
-  bindRelationCards();
-  requestAnimationFrame(() => drawRelationLines());
-}
-function relationAnchor(table, field, side){
-  const row = document.querySelector('#relationCards .er-field[data-table="' + CSS.escape(table) + '"][data-field="' + CSS.escape(field) + '"]');
-  if(!row) return null;
-  return row.querySelector('.er-anchor-' + side);
-}
-function drawRelationLines(){
-  const app = currentApp();
-  const cardsEl = $("relationCards");
-  const inner = $("relationInner");
-  const svg = $("relationLines");
-  if(!cardsEl || !inner || !svg) return;
-  const innerRect = inner.getBoundingClientRect();
-  const width = Math.max(inner.scrollWidth, innerRect.width);
-  const height = Math.max(inner.scrollHeight, innerRect.height);
-  svg.setAttribute("width", String(width));
-  svg.setAttribute("height", String(height));
-  svg.setAttribute("viewBox", "0 0 " + width + " " + height);
-  const cards = new Map();
-  cardsEl.querySelectorAll(".er-card").forEach(card => {
-    const rect = card.getBoundingClientRect();
-    cards.set(card.dataset.table, {
-      left: rect.left - innerRect.left,
-      right: rect.right - innerRect.left,
-      center: rect.left - innerRect.left + rect.width / 2,
-    });
-  });
-  const pieces = ['<defs><marker id="erArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>'];
-  const rels = [];
-  for(const [field, rel] of Object.entries(app.relations || {})){
-    const owner = field.split(".").slice(0, 2).join(".");
-    const srcTable = owner, dstTable = rel.table;
-    const srcField = rel.local || field;
-    const dstField = rel.key || rel.field;
-    if(!cards.has(srcTable) || !cards.has(dstTable)) continue;
-    const srcCard = cards.get(srcTable), dstCard = cards.get(dstTable);
-    let srcSide = "right", dstSide = "left";
-    if(srcTable === dstTable || Math.abs(dstCard.center - srcCard.center) < 110){
-      srcSide = "right"; dstSide = "right";
-    }else if(dstCard.center < srcCard.center){
-      srcSide = "left"; dstSide = "right";
-    }
-    const srcAnchor = relationAnchor(srcTable, srcField, srcSide) || relationAnchor(srcTable, field, srcSide);
-    const dstAnchor = relationAnchor(dstTable, dstField, dstSide) || relationAnchor(dstTable, rel.field, dstSide);
-    if(!srcAnchor || !dstAnchor) continue;
-    const srcRect = srcAnchor.getBoundingClientRect();
-    const dstRect = dstAnchor.getBoundingClientRect();
-    const x1 = srcRect.left + srcRect.width / 2 - innerRect.left;
-    const y1 = srcRect.top + srcRect.height / 2 - innerRect.top;
-    const x2 = dstRect.left + dstRect.width / 2 - innerRect.left;
-    const y2 = dstRect.top + dstRect.height / 2 - innerRect.top;
-    const bend = Math.max(36, Math.abs(x2 - x1) / 2);
-    const c1x = srcSide === "right" ? x1 + bend : x1 - bend;
-    const c2x = dstSide === "right" ? x2 + bend : x2 - bend;
-    const d = "M" + x1.toFixed(1) + "," + y1.toFixed(1) + " C" + c1x.toFixed(1) + "," + y1.toFixed(1) + " " +
-      c2x.toFixed(1) + "," + y2.toFixed(1) + " " + x2.toFixed(1) + "," + y2.toFixed(1);
-    const solid = !!(rel.local && rel.key);
-    const tipText = erTableLabel(app, srcTable) + " · " + erFieldLabel(app, srcTable, srcField) + " → " +
-      erTableLabel(app, dstTable) + " · " + erFieldLabel(app, dstTable, dstField);
-    pieces.push(
-      '<path class="er-line-hit" data-src-table="' + esc(srcTable) + '" data-dst-table="' + esc(dstTable) + '" data-src-field="' + esc(srcField) + '" data-dst-field="' + esc(dstField) + '" data-rel-field="' + esc(field) + '" d="' + d + '" fill="none" stroke="transparent" stroke-width="14"></path>',
-      '<path class="er-line' + (solid ? "" : " er-line-dashed") + '" data-src-table="' + esc(srcTable) + '" data-dst-table="' + esc(dstTable) + '" data-src-field="' + esc(srcField) + '" data-dst-field="' + esc(dstField) + '" data-rel-field="' + esc(field) + '" data-tip="' + esc(tipText) + '" d="' + d + '" fill="none" marker-end="url(#erArrow)"></path>');
-    rels.push({field: field, srcTable: srcTable, dstTable: dstTable, srcField: srcField, dstField: dstField});
-  }
-  svg.innerHTML = pieces.join("");
-  bindRelationLines();
-}
-function bindRelationLines(){
-  const svg = $("relationLines");
-  const tip = $("relationTip");
-  const app = currentApp();
-  const placeTip = (event, source) => {
-    if(!tip) return;
-    const rel = (app.relations || {})[source.relField] || {};
-    const srcLabel = erTableLabel(app, source.srcTable) + " · " + erFieldLabel(app, source.srcTable, source.srcField);
-    const dstLabel = erTableLabel(app, source.dstTable) + " · " + erFieldLabel(app, source.dstTable, source.dstField);
-    const owner = String(source.relField || "").split(".").slice(0, 2).join(".");
-    const keys = [rel.local ? erFieldLabel(app, owner, rel.local) : "",
-      rel.key ? erFieldLabel(app, rel.table, rel.key) : ""].filter(Boolean).join(" → ");
-    tip.innerHTML = '<div class="tip-main">' + esc(srcLabel) + ' → ' + esc(dstLabel) + '</div>' +
-      (keys ? '<div class="tip-sub">' + esc(keys) + '</div>' : '');
-    tip.classList.remove("hidden");
-    tip.style.left = Math.round(event.clientX + 14) + "px";
-    tip.style.top = Math.round(event.clientY + 14) + "px";
-  };
-  svg.querySelectorAll(".er-line-hit").forEach(hit => {
-    const meta = hit.dataset;
-    hit.addEventListener("mouseenter", event => {
-      highlightLine(meta.srcTable, meta.dstTable, meta.srcField, meta.dstField, meta.relField);
-      placeTip(event, meta);
-    });
-    hit.addEventListener("mousemove", event => placeTip(event, meta));
-    hit.addEventListener("mouseleave", () => {
-      clearRelationHighlight();
-      if(tip) tip.classList.add("hidden");
-    });
-  });
-}
-function relationRoot(){
-  return $("metaRelations");
-}
-function clearRelationHighlight(){
-  const root = relationRoot();
-  if(!root) return;
-  root.querySelectorAll(".er-line.active").forEach(el => el.classList.remove("active"));
-  root.querySelectorAll(".er-card.dim,.er-card.related").forEach(el => el.classList.remove("dim", "related"));
-  root.querySelectorAll(".er-field.active").forEach(el => el.classList.remove("active"));
-}
-function markHighlight(matchLine, seedTables, rowMatch){
-  const root = relationRoot();
-  if(!root) return;
-  const related = new Set(seedTables || []);
-  root.querySelectorAll(".er-line").forEach(line => {
-    const on = !!matchLine(line);
-    line.classList.toggle("active", on);
-    if(on){
-      related.add(line.dataset.srcTable);
-      related.add(line.dataset.dstTable);
-    }
-  });
-  root.querySelectorAll(".er-card").forEach(card => {
-    const on = related.has(card.dataset.table);
-    card.classList.toggle("dim", !on);
-    card.classList.toggle("related", on);
-  });
-  root.querySelectorAll(".er-field").forEach(row => row.classList.toggle("active", !!rowMatch(row)));
-}
-function highlightTable(table){
-  markHighlight(
-    line => line.dataset.srcTable === table || line.dataset.dstTable === table,
-    [table],
-    row => row.dataset.table === table
-  );
-}
-function highlightField(table, field){
-  markHighlight(
-    line => line.dataset.relField === field ||
-      (line.dataset.srcTable === table && line.dataset.srcField === field) ||
-      (line.dataset.dstTable === table && line.dataset.dstField === field),
-    [table],
-    row => row.dataset.table === table && row.dataset.field === field
-  );
-}
-function highlightLine(srcTable, dstTable, srcField, dstField, relField){
-  markHighlight(
-    line => line.dataset.srcTable === srcTable && line.dataset.dstTable === dstTable &&
-      line.dataset.srcField === srcField && line.dataset.dstField === dstField &&
-      line.dataset.relField === relField,
-    [srcTable, dstTable],
-    row => (row.dataset.table === srcTable && (row.dataset.field === srcField || row.dataset.field === relField)) ||
-      (row.dataset.table === dstTable && row.dataset.field === dstField)
-  );
-}
-function bindRelationCards(){
-  const cardsEl = $("relationCards");
-  if(!cardsEl) return;
-  cardsEl.querySelectorAll(".er-card").forEach(card => {
-    card.addEventListener("mouseenter", () => highlightTable(card.dataset.table));
-    card.addEventListener("mouseleave", clearRelationHighlight);
-  });
-  cardsEl.querySelectorAll(".er-field").forEach(row => {
-    row.addEventListener("mouseenter", () => highlightField(row.dataset.table, row.dataset.field));
-    row.addEventListener("mouseleave", () => {
-      const card = row.closest(".er-card");
-      if(card) highlightTable(card.dataset.table);
-    });
-  });
-}
-function submitRelation(event){
-  if(event) event.preventDefault();
-  const app = currentApp();
-  const field = $("relField").value;
-  const table = $("relTable").value;
-  const target = $("relTarget").value;
-  if(!field){ toast("Select the lookup field", true); return; }
-  if(!table || !target){ toast("Select the target table and field", true); return; }
-  const relation = {table: table, field: target};
-  const local = $("relLocal").value;
-  const key = $("relKey").value;
-  if(local) relation.local = local;
-  if(key) relation.key = key;
-  app.relations[field] = relation;
-  markDirty();
-  $("relationForm").classList.add("hidden");
-  renderRelations();
-  showMessage("Field relation saved to the config; click Save config to apply");
-  toast("Relation saved");
-}
-function dbTextOf(value){
-  if(value == null) return "";
-  if(Array.isArray(value)){
-    const parts = value.map(dbTextOf).filter(part => part !== "");
-    const rich = value.every(item => item && typeof item === "object" && item.type === "text");
-    return parts.join(rich ? "" : ", ");
-  }
-  if(typeof value === "object"){
-    if("value" in value) return dbTextOf(value.value);
-    return dbTextOf(value.text != null ? value.text : (value.name != null ? value.name : (value.en_name != null ? value.en_name : (value.id != null ? value.id : ""))));
-  }
-  return String(value);
-}
-/* The database tab shows tables only; load errors go to the page banner, not a status strip. */
-function renderDatabaseStatus(){
-  renderDbToolbar();
-  if(DB.error) showMessage(DB.error, true);
-}
-/* Re-init lives in the header next to Save: it only shows on the Database tab with a remote configured. */
-function renderDbToolbar(){
-  const btn = $("btnInit");
-  if(!btn) return;
-  const sync = (STATE.config.init && STATE.config.init.sync) || {};
-  btn.classList.toggle("hidden", activeTab !== "database" || sync.enabled !== "true");
-  btn.disabled = !LOCAL || initializing || DB.loading;
-  btn.textContent = initializing ? "Initializing…" : "Initialize from remote";
-}
 function openInitPop(){
   if(!LOCAL || initializing) return;
   const info = DB.info || {};
@@ -875,7 +393,7 @@ async function runInitialize(){
   initializing = true;
   $("initConfirm").disabled = true;
   $("initErr").textContent = "";
-  renderDbToolbar();
+  if(typeof renderDbToolbar === "function") renderDbToolbar();
   showMessage("Deleting local rows and reloading from the remote…");
   try{
     const out = await api("./config/init", {
@@ -888,7 +406,7 @@ async function runInitialize(){
     closeInitPop();
     DB.loaded = false;
     DB.data = null;
-    await loadDatabase();
+    if(typeof loadDatabase === "function") await loadDatabase();
     const text = "Local database re-initialized: removed " + Number(before.total || 0).toLocaleString()
       + " rows, reloaded " + Number(after.total || 0).toLocaleString()
       + " rows from the remote across " + (((out || {}).summary || {}).tables || 0) + " tables"
@@ -903,145 +421,7 @@ async function runInitialize(){
   }finally{
     initializing = false;
     $("initConfirm").disabled = false;
-    renderDbToolbar();
-  }
-}
-function renderDbTableList(){
-  const el = $("dbTableList");
-  if(!el) return;
-  const app = currentApp();
-  const tables = (DB.info && DB.info.tables) || [];
-  const query = DB.query.trim().toLowerCase();
-  const list = tables.filter(item => {
-    const label = erTableLabel(app, item.key).toLowerCase();
-    return !query || item.key.toLowerCase().includes(query) || label.includes(query);
-  });
-  if(!list.length){
-    el.innerHTML = '<p class="empty small">No matching tables</p>';
-  }else{
-    el.innerHTML = list.map(item => {
-      const label = erTableLabel(app, item.key) || item.key;
-      return '<button type="button" class="table-item' + (item.key === DB.table ? " active" : "") + '" data-db-table="' + esc(item.key) + '" translate="no">' +
-        '<span class="table-item-dot" aria-hidden="true"></span>' +
-        '<span class="table-item-name">' + esc(label) + '</span>' +
-        '<span class="db-table-count">' + Number(item.rows || 0) + '</span>' +
-      '</button>';
-    }).join("");
-  }
-  applyReadonly();
-}
-function renderDbDetailHead(){
-  const el = $("dbDetailHead");
-  if(!el) return;
-  const app = currentApp();
-  if(!DB.table){ el.innerHTML = '<p class="empty">Select a table</p>'; return; }
-  let total = 0;
-  if(DB.data){ total = Number(DB.data.total || 0); }
-  else if(DB.info){ const item = (DB.info.tables || []).find(entry => entry.key === DB.table); total = item ? Number(item.rows || 0) : 0; }
-  el.innerHTML = '<div><h2 translate="no">' + esc(erTableLabel(app, DB.table) || DB.table) + '</h2>' +
-      '<span class="hint" translate="no">' + esc(DB.table) + '</span></div>' +
-    '<div class="db-total"><b>' + total + '</b> <span>Rows</span></div>';
-}
-function renderDatabaseRows(){
-  const el = $("dbRowsWrap");
-  if(!el) return;
-  const app = currentApp();
-  if(DB.error){ el.innerHTML = '<p class="empty small db-error">' + esc(DB.error) + '</p>'; return; }
-  if(DB.loadingRows && !DB.data){ el.innerHTML = '<p class="empty small">Loading…</p>'; return; }
-  if(!DB.table || !DB.data){ el.innerHTML = '<p class="empty small">Select a table</p>'; return; }
-  if(DB.info && !DB.info.exists){ el.innerHTML = '<p class="empty small">No records</p>'; return; }
-  const rows = DB.data.rows || [];
-  if(!rows.length){ el.innerHTML = '<p class="empty small">No records</p>'; return; }
-  const fields = ((app.tables || {})[DB.table]) || [];
-  const head = '<thead><tr>' +
-    '<th><div class="db-th-key" translate="no">local_id</div>' +
-    '<div class="db-th-label" translate="no">本地 ID</div></th>' +
-    fields.map(field =>
-    '<th><div class="db-th-key" translate="no">' + esc(field) + '</div>' +
-    '<div class="db-th-label" translate="no">' + esc(erFieldLabel(app, DB.table, field)) + '</div></th>').join("") + '</tr></thead>';
-  const body = rows.map(row => {
-    const values = row.fields || {};
-    return '<tr><td><div class="db-cell" translate="no">' + esc(String(row.local_id || "")) + '</div></td>' + fields.map(field => {
-      const text = dbTextOf(values[field]);
-      return '<td><div class="db-cell" title="' + esc(text) + '">' + (text === "" ? "—" : esc(text)) + '</div></td>';
-    }).join("") + '</tr>';
-  }).join("");
-  el.innerHTML = '<table class="db-table">' + head + '<tbody>' + body + '</tbody></table>';
-}
-function renderDatabasePager(){
-  const el = $("dbPager");
-  if(!el) return;
-  if(!DB.table || !DB.data || DB.error){ el.innerHTML = ""; return; }
-  const total = Number(DB.data.total || 0);
-  const size = Number(DB.pageSize || 50);
-  const pages = Math.max(1, Math.ceil(total / size));
-  const page = Math.min(Math.max(1, DB.page), pages);
-  el.innerHTML = '<div class="db-pager-left">' +
-      '<label><span>Page size</span><select id="dbPageSize">' +
-        [50, 100, 200].map(n => '<option value="' + n + '"' + (n === size ? ' selected' : '') + '>' + n + '</option>').join("") +
-      '</select></label>' +
-    '</div>' +
-    '<div class="db-pager-right">' +
-      '<button type="button" class="small-btn" id="dbPrev"' + (page <= 1 ? ' disabled' : '') + '>Previous page</button>' +
-      '<span class="db-page-info" translate="no">' + page + ' / ' + pages + '</span>' +
-      '<button type="button" class="small-btn" id="dbNext"' + (page >= pages ? ' disabled' : '') + '>Next page</button>' +
-    '</div>';
-  applyReadonly();
-}
-function renderDatabase(){
-  renderDatabaseStatus();
-  renderDbTableList();
-  renderDbDetailHead();
-  renderDatabaseRows();
-  renderDatabasePager();
-}
-async function loadDatabase(){
-  if(!LOCAL){
-    DB.info = null;
-    DB.error = "This page is a read-only preview; open it with python3 -S runtime/open.py config locally to save.";
-    renderDatabase();
-    return;
-  }
-  DB.loading = true;
-  DB.error = "";
-  renderDatabaseStatus();
-  try{
-    const info = await api("./config/db/tables", {cache:"no-store"});
-    DB.info = info || {};
-    DB.loaded = true;
-    const keys = (DB.info.tables || []).map(item => item.key);
-    if(!DB.table || keys.indexOf(DB.table) < 0) DB.table = keys[0] || "";
-    DB.page = 1;
-    DB.data = null;
-    renderDatabase();
-    if(DB.table) await loadDatabaseRows();
-  }catch(err){
-    DB.info = null;
-    DB.data = null;
-    DB.error = (err && err.message) || "Failed to load local database";
-    renderDatabase();
-  }finally{
-    DB.loading = false;
-    renderDbToolbar();
-  }
-}
-async function loadDatabaseRows(){
-  if(!DB.table || !LOCAL){ renderDatabaseRows(); renderDatabasePager(); return; }
-  DB.loadingRows = true;
-  renderDatabaseRows();
-  try{
-    const url = "./config/db/rows?table=" + encodeURIComponent(DB.table) +
-      "&pageNum=" + encodeURIComponent(DB.page) + "&pageSize=" + encodeURIComponent(DB.pageSize);
-    DB.data = await api(url, {cache:"no-store"});
-    DB.error = "";
-  }catch(err){
-    DB.data = null;
-    DB.error = (err && err.message) || "Failed to load local database";
-  }finally{
-    DB.loadingRows = false;
-    renderDbDetailHead();
-    renderDatabaseRows();
-    renderDatabasePager();
+    if(typeof renderDbToolbar === "function") renderDbToolbar();
   }
 }
 function validateLocal(){
@@ -1329,8 +709,8 @@ function bindEvents(){
   });
   $("initItemId").addEventListener("input", e => { STATE.config.init.billing_item.id = e.target.value; markDirty(); });
   $("initItemName").addEventListener("input", e => { STATE.config.init.billing_item.name = e.target.value; markDirty(); });
-  $("tableSearch").addEventListener("input", e => { tableQuery = e.target.value; renderTableList(); });
-  $("tableList").addEventListener("click", e => {
+  if($("tableSearch")) $("tableSearch").addEventListener("input", e => { tableQuery = e.target.value; renderTableList(); });
+  if($("tableList")) $("tableList").addEventListener("click", e => {
     const btn = e.target.closest("[data-table]");
     if(!btn) return;
     selectedTable = btn.dataset.table;
@@ -1435,7 +815,7 @@ function bindEvents(){
   });
   window.addEventListener("resize", () => {
     positionMemberPop();
-    if(activeTab === "metadata" && metadataSubtab === "relations") drawRelationLines();
+    if(activeTab === "metadata" && metadataSubtab === "relations" && typeof drawRelationLines === "function") drawRelationLines();
   });
   window.addEventListener("scroll", positionMemberPop, {passive:true});
 }
