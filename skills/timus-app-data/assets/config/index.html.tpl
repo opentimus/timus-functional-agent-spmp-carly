@@ -7,6 +7,7 @@
 <title>__TITLE__</title>
 <style>
 __STYLE_CSS__</style>
+<style>__PANEL_CSS__</style>
 </head>
 <body>
 <div class="wrap">
@@ -23,8 +24,7 @@ __STYLE_CSS__</style>
     </div>
     <nav class="tabs" id="tabs" role="tablist">
       <button type="button" class="tab active" data-tab="init" role="tab" aria-selected="true">Settings</button>
-      __TAB_METADATA____TAB_DATABASE__
-      <button type="button" class="tab" data-tab="members" role="tab" aria-selected="false">Members</button>
+      __TABS_EXTRA__      <button type="button" class="tab" data-tab="members" role="tab" aria-selected="false">Members</button>
     </nav>
     <div class="banner hidden" id="readonlyBar">This page is a read-only preview; open it with <code>python3 -S runtime/open.py config</code> locally to save.</div>
   </header>
@@ -118,7 +118,7 @@ __STYLE_CSS__</style>
 
     </section>
 
-    __PANEL_METADATA____PANEL_DATABASE__
+    __PANELS_EXTRA__
 
     <section id="panel-members" class="panel hidden">
       <div class="settings-group members-group">

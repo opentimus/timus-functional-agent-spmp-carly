@@ -229,8 +229,7 @@ function setTab(tab){
     btn.setAttribute("aria-selected", on ? "true" : "false");
   });
   togglePanel("panel-init", tab === "init");
-  togglePanel("panel-metadata", tab === "metadata");
-  togglePanel("panel-database", tab === "database");
+  (STATE.tabs || []).forEach(key => togglePanel("panel-" + key, tab === key));
   togglePanel("panel-members", tab === "members");
   if(hasCap("metadata")) showMetadataSubtab();
   closeMemberPop();

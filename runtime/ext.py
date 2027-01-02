@@ -16,6 +16,7 @@ keeps a plain checkout runnable with the cloud features switched off.
 """
 from __future__ import annotations
 
+import json
 import os
 import sys
 from pathlib import Path
@@ -67,6 +68,18 @@ def capabilities() -> frozenset:
         return frozenset(getattr(declared, "CAPABILITIES", ()))
     except ImportError:
         return frozenset({"settings", "members"})
+
+
+def panels() -> dict:
+    """Tabs the overlay adds to a page: {"css": ..., "script": ..., "tabs": [{key, label, capability, panel}]}."""
+    for folder in overlays():
+        path = folder / "panels" / "panels.json"
+        if path.is_file():
+            try:
+                return json.loads(path.read_text(encoding="utf-8"))
+            except ValueError:
+                return {}
+    return {}
 
 
 def asset(name: str, suffix: str = ".html") -> str:

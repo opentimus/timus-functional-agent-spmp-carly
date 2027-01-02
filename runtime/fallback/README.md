@@ -13,10 +13,12 @@ imported when a module of the same name is absent from both the overlay director
 | `timus_api` | reads the local store only; anything needing the gateway raises; row helpers (`text`, `get_field`) and the proxy-less `OPENER` stay |
 | `csp_relay` | forwards nothing; raises `RelayUnavailable` |
 
-The overlay also owns the two commercial config views: `capabilities.py` declares what the
-build may show, and `panels/` holds the tab buttons, the panel markup and the panel script
-(`config-panels.js`, inlined next to `app.js` so both share one scope). `ext.asset()` returns
-an empty string when the build has none of them.
+The overlay also owns the commercial config views, declared as data rather than code:
+`panels/panels.json` lists each extra tab (key, label, capability, panel fragment) plus the
+stylesheet and script the build ships with them; `capabilities.py` decides which of them this
+build may show. `ext.panels()` reads the declaration and `ext.asset()` loads a fragment —
+both return empty when the build has none, and the injected script shares the page scope
+with `app.js` because it is inlined into the same `<script>`.
 
 Rules for both sides of the boundary:
 

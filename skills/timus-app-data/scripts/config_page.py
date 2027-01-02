@@ -4,6 +4,7 @@
 """Config page: read and write the single entry point timus-team.yaml."""
 from __future__ import annotations
 
+import html as html_lib
 import json
 import re
 import sys
@@ -79,12 +80,6 @@ def state(path: Path | None = None) -> dict[str, Any]:
     }
 
 
-PANEL_MARKERS = (("__TAB_METADATA__", "tab-metadata", "metadata"),
-                 ("__TAB_DATABASE__", "tab-database", "database"),
-                 ("__PANEL_METADATA__", "panel-metadata", "metadata"),
-                 ("__PANEL_DATABASE__", "panel-database", "database"))
-
-
 def capabilities() -> frozenset:
     """Which views this build may show; the public tree ships settings and members only."""
     try:
@@ -94,8 +89,19 @@ def capabilities() -> frozenset:
         return frozenset({"settings", "members"})
 
 
+def extra_tabs(shown: frozenset) -> list[dict[str, Any]]:
+    """Tabs the overlay declares and this build may show."""
+    try:
+        from ext import panels
+    except ImportError:
+        return []
+    return [tab for tab in (panels().get("tabs") or [])
+            if str(tab.get("capability") or "") in shown and tab.get("key") and tab.get("panel")]
+
+
 def render(data: dict[str, Any]) -> str:
     shown = capabilities()
+    tabs = extra_tabs(shown)
     payload = {
         "title": TITLE,
         "config": data["config"],
@@ -103,6 +109,7 @@ def render(data: dict[str, Any]) -> str:
         "file": data.get("file") or display_path(),
         "remote": data.get("remote") or remote_state(),
         "capabilities": sorted(shown),
+        "tabs": [tab["key"] for tab in tabs],
     }
     html = render_html(payload, str(TEMPLATE))
     try:
@@ -110,11 +117,20 @@ def render(data: dict[str, Any]) -> str:
     except ImportError:
         def asset(name: str) -> str:
             return ""
-    for marker, name, needed in PANEL_MARKERS:
-        html = html.replace(marker, asset(name) if needed in shown else "")
+    try:
+        from ext import asset, panels
+        declared = panels()
+    except ImportError:
+        asset, declared = (lambda name, suffix=".html": ""), {}
+
+    buttons = "".join('      <button type="button" class="tab" data-tab="{}" role="tab" aria-selected="false">{}</button>\n'
+                      .format(tab["key"], html_lib.escape(str(tab.get("label") or tab["key"]))) for tab in tabs)
+    body = "".join(asset(tab["panel"]) for tab in tabs)
+    html = html.replace("__TABS_EXTRA__", buttons).replace("__PANELS_EXTRA__", body)
+    html = html.replace("__PANEL_CSS__", asset(declared.get("css") or "", "") if declared.get("css") else "")
     # The panel script is inlined into the page script, so it shares the same scope as app.js.
-    panels_js = asset("config-panels", ".js")
-    html = html.replace("__PANEL_SCRIPT__", "\n" + panels_js if panels_js else "")
+    script = asset(declared.get("script") or "", "") if declared.get("script") else ""
+    html = html.replace("__PANEL_SCRIPT__", "\n" + script if script else "")
     return html
 
 
